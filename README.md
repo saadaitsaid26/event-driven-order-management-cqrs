@@ -266,3 +266,21 @@ mvn -version
 ```
 
 Maven doit signaler un runtime Java 21.
+
+## Interface React (`frontend/`)
+
+Application SPA React 19 + TypeScript + Vite + Tailwind CSS v4 + **shadcn/ui** (avec
+TanStack Query, React Hook Form + Zod, Recharts, Lucide React et `keycloak-js` PKCE).
+Toutes les requêtes métier passent par la gateway (`/api/**`).
+
+Démarrer le frontend en local :
+
+```bash
+cd frontend
+npm ci
+npm test
+npm run build
+npm run dev
+```
+
+Accès par défaut en développement : <http://localhost:3000> (proxy `/api` vers `http://localhost:8080`).
