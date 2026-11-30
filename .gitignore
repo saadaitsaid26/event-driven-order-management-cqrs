@@ -1,0 +1,68 @@
+# ---------------------------------------------------------------------------
+# Documentation and academic submission (README.md is the only tracked doc)
+# ---------------------------------------------------------------------------
+*.md
+!/README.md
+/README.*
+!/README.md
+
+/docs/
+/documentation/
+/doc/
+/rapport/
+/report/
+/reports/
+/submission/
+/deliverables/
+
+# Generated and source PDF documents
+*.pdf
+
+# LaTeX temporary files
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Java / Maven
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# Frontend
+node_modules/
+dist/
+coverage/
+.vite/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Runtime data and local persistence
+data/
+volumes/
+*.pid
+
+# Docker / local runtime
+.angular/
