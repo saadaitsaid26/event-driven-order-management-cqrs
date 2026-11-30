@@ -24,8 +24,12 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <spring-cloud.version>2024.0.3</spring-cloud.version>
-        <axon.version>4.13.2</axon.version>
+        <axon.version>4.13.3</axon.version>
     </properties>
+
+    <modules>
+        <module>shared/event-contracts</module>
+    </modules>
 
     <dependencyManagement>
         <dependencies>
