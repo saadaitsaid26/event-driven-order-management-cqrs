@@ -51,6 +51,9 @@ axon:
         mode: tracking
 
 app:
+  security:
+    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8081/realms/order-management/protocol/openid-connect/certs}
+    issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/order-management}
   clients:
     customer-url: ${CUSTOMER_SERVICE_URL:http://localhost:8081}
     inventory-url: ${INVENTORY_SERVICE_URL:http://localhost:8082}

@@ -1,5 +1,6 @@
 package com.enset.ordermanagement.customer.api;
 
+import com.enset.ordermanagement.customer.configuration.SecurityConfig;
 import com.enset.ordermanagement.customer.query.GetCustomerByIdQuery;
 import com.enset.ordermanagement.customer.query.ListCustomersQuery;
 import org.axonframework.commandhandling.gateway.CommandGateway;
@@ -10,6 +11,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -29,7 +33,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({CustomerCommandController.class, CustomerQueryController.class})
-@Import(ApiExceptionHandler.class)
+@Import({ApiExceptionHandler.class, SecurityConfig.class})
+@WithMockUser(roles = "ADMIN")
 class CustomerControllerTest {
 
     @Autowired
@@ -40,6 +45,9 @@ class CustomerControllerTest {
 
     @MockitoBean
     private QueryGateway queryGateway;
+
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
 
     @Test
     @SuppressWarnings("unchecked")
@@ -127,6 +135,20 @@ class CustomerControllerTest {
         mockMvc.perform(delete("/api/customers/customer-1"))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.status").value("DEACTIVATED"));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void rejectsUnauthenticatedAccess() throws Exception {
+        mockMvc.perform(get("/api/customers"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void forbidsCustomerMutationForReadOnlyUser() throws Exception {
+        mockMvc.perform(delete("/api/customers/customer-1"))
+                .andExpect(status().isForbidden());
     }
 
     private CustomerResponse customerResponse() {

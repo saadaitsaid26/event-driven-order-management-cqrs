@@ -1,5 +1,6 @@
 package com.enset.ordermanagement.inventory.api;
 
+import com.enset.ordermanagement.inventory.configuration.SecurityConfig;
 import com.enset.ordermanagement.inventory.domain.ProductStatus;
 import com.enset.ordermanagement.inventory.query.GetCategoryByIdQuery;
 import com.enset.ordermanagement.inventory.query.GetProductByIdQuery;
@@ -13,6 +14,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -36,7 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         ProductCommandController.class,
         ProductQueryController.class
 })
-@Import(ApiExceptionHandler.class)
+@Import({ApiExceptionHandler.class, SecurityConfig.class})
+@WithMockUser(roles = "ADMIN")
 class InventoryControllerTest {
 
     @Autowired
@@ -47,6 +52,9 @@ class InventoryControllerTest {
 
     @MockitoBean
     private QueryGateway queryGateway;
+
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
 
     @Test
     @SuppressWarnings("unchecked")
@@ -133,6 +141,24 @@ class InventoryControllerTest {
 
         mockMvc.perform(get("/api/inventory/products/missing"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void rejectsUnauthenticatedInventoryAccess() throws Exception {
+        mockMvc.perform(get("/api/inventory/products"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "ORDER_MANAGER")
+    void forbidsInventoryMutationForOrderManager() throws Exception {
+        mockMvc.perform(patch("/api/inventory/products/prod-1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status": "IN_PRODUCTION"}
+                                """))
+                .andExpect(status().isForbidden());
     }
 
     private CategoryResponse categoryResponse() {

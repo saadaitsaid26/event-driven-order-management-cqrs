@@ -1,0 +1,161 @@
+{
+  "realm": "order-management",
+  "enabled": true,
+  "displayName": "Order Management System",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "sslRequired": "external",
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      {
+        "name": "USER",
+        "description": "Read-only access to customers, inventory, orders and analytics"
+      },
+      {
+        "name": "ORDER_MANAGER",
+        "description": "Manage customers and order lifecycle operations"
+      },
+      {
+        "name": "INVENTORY_MANAGER",
+        "description": "Manage categories, products and stock levels"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Full administrative access across all services"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "order-frontend",
+      "name": "OrderFlow React SPA",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "rootUrl": "http://localhost:3000",
+      "baseUrl": "/",
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*##http://localhost:5173/*"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "protocolMappers": [
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "viewer",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Salma",
+      "lastName": "Viewer",
+      "email": "viewer@orderflow.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "OrderFlowDev2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "order-manager",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Karim",
+      "lastName": "Orders",
+      "email": "orders@orderflow.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "OrderFlowDev2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "USER",
+        "ORDER_MANAGER"
+      ]
+    },
+    {
+      "username": "inventory-manager",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Leila",
+      "lastName": "Inventory",
+      "email": "inventory@orderflow.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "OrderFlowDev2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "USER",
+        "INVENTORY_MANAGER"
+      ]
+    },
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Saad",
+      "lastName": "Admin",
+      "email": "admin@orderflow.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "OrderFlowDev2026!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "USER",
+        "ORDER_MANAGER",
+        "INVENTORY_MANAGER",
+        "ADMIN"
+      ]
+    }
+  ]
+}

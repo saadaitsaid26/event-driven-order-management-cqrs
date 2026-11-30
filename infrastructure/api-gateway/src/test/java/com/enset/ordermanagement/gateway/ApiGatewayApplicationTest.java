@@ -45,5 +45,10 @@ class ApiGatewayApplicationTest {
                 "order-service",
                 "analytics-service"
         );
+
+        webTestClient.get()
+                .uri("/api/customers")
+                .exchange()
+                .expectStatus().isUnauthorized();
     }
 }

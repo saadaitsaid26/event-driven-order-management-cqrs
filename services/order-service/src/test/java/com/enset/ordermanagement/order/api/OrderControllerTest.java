@@ -2,6 +2,7 @@ package com.enset.ordermanagement.order.api;
 
 import com.enset.ordermanagement.order.client.CustomerClient;
 import com.enset.ordermanagement.order.client.InventoryClient;
+import com.enset.ordermanagement.order.configuration.SecurityConfig;
 import com.enset.ordermanagement.order.domain.OrderStatus;
 import com.enset.ordermanagement.order.query.GetOrderByIdQuery;
 import com.enset.ordermanagement.order.query.ListOrdersQuery;
@@ -13,6 +14,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -31,7 +35,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({OrderCommandController.class, OrderQueryController.class})
-@Import(ApiExceptionHandler.class)
+@Import({ApiExceptionHandler.class, SecurityConfig.class})
+@WithMockUser(roles = "ADMIN")
 class OrderControllerTest {
 
     @Autowired
@@ -48,6 +53,9 @@ class OrderControllerTest {
 
     @MockitoBean
     private InventoryClient inventoryClient;
+
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
 
     @Test
     void createsOrderAfterValidatingCustomerAndProducts() throws Exception {
@@ -117,5 +125,19 @@ class OrderControllerTest {
         mockMvc.perform(post("/api/orders/ord-1/deliver"))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.status").value("DELIVERED"));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void rejectsUnauthenticatedOrderAccess() throws Exception {
+        mockMvc.perform(get("/api/orders"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "INVENTORY_MANAGER")
+    void forbidsOrderMutationForInventoryManager() throws Exception {
+        mockMvc.perform(post("/api/orders/ord-1/activate"))
+                .andExpect(status().isForbidden());
     }
 }

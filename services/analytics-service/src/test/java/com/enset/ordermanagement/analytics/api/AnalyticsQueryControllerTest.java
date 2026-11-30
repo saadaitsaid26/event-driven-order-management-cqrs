@@ -1,10 +1,15 @@
 package com.enset.ordermanagement.analytics.api;
 
+import com.enset.ordermanagement.analytics.configuration.SecurityConfig;
 import com.enset.ordermanagement.analytics.query.OrderWindowRepository;
 import com.enset.ordermanagement.analytics.query.OrderWindowView;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -20,6 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AnalyticsQueryController.class)
+@Import(SecurityConfig.class)
+@WithMockUser(roles = "USER")
 class AnalyticsQueryControllerTest {
 
     @Autowired
@@ -27,6 +34,9 @@ class AnalyticsQueryControllerTest {
 
     @MockitoBean
     private OrderWindowRepository repository;
+
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
 
     @Test
     void returnsWindowsAndLatestMetrics() throws Exception {
@@ -58,5 +68,12 @@ class AnalyticsQueryControllerTest {
                 .andExpect(jsonPath("$.orderCount").value(0))
                 .andExpect(jsonPath("$.totalAmount").value(0.00))
                 .andExpect(jsonPath("$.currency").value("EUR"));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void rejectsUnauthenticatedAnalyticsAccess() throws Exception {
+        mockMvc.perform(get("/api/analytics/orders/latest"))
+                .andExpect(status().isUnauthorized());
     }
 }
