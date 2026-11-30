@@ -1,0 +1,9 @@
+.git
+.gitignore
+.vscode
+frontend
+submission
+**/target
+*.md
+*.pdf
+*.log

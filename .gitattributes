@@ -1,0 +1,6 @@
+# Normalize text files in the repository.
+* text=auto
+
+# Shell scripts are mounted into Linux containers; they must keep LF endings
+# even when the repository is checked out on Windows with core.autocrlf=true.
+*.sh text eol=lf
