@@ -1,0 +1,8 @@
+server:
+  port: ${SERVER_PORT:8084}
+
+spring:
+  application:
+    name: analytics-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}

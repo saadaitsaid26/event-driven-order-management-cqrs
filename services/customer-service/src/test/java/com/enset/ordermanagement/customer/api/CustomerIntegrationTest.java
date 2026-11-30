@@ -31,7 +31,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "axon.axonserver.enabled=false"
+        "axon.axonserver.enabled=false",
+        "eureka.client.enabled=false",
+        "spring.cloud.config.enabled=false"
 })
 class CustomerIntegrationTest {
 

@@ -4,6 +4,12 @@ server:
 spring:
   application:
     name: customer-service
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URI:http://localhost:8888}"
+  cloud:
+    config:
+      enabled: ${CONFIG_SERVER_ENABLED:false}
+      fail-fast: ${CONFIG_FAIL_FAST:false}
   datasource:
     url: ${CUSTOMER_DB_URL:jdbc:mysql://localhost:3306/customer_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
     username: ${CUSTOMER_DB_USERNAME:customer}
@@ -41,3 +47,11 @@ management:
     health:
       probes:
         enabled: true
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true

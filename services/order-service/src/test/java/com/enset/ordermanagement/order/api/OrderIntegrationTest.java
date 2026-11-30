@@ -34,7 +34,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.password=",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "axon.axonserver.enabled=false",
-        "app.kafka.publishing-enabled=false"
+        "app.kafka.publishing-enabled=false",
+        "eureka.client.enabled=false",
+        "spring.cloud.config.enabled=false"
 })
 class OrderIntegrationTest {
 

@@ -1,0 +1,10 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: customer-service
+
+axon:
+  axonserver:
+    servers: ${AXON_SERVER_SERVERS:localhost:8124}
