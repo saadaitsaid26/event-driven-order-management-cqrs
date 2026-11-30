@@ -1,33 +1,33 @@
-# Event-Driven Order Management — CQRS & Event Sourcing
+# Gestion de commandes événementielle — CQRS & Event Sourcing
 
-Academic project for the **Systèmes Distribués et DevOps** module at ENSET Mohammedia
-(Université Hassan II de Casablanca), supervised by **Pr Mohamed YOUSSFI**.
+Projet académique du module **Systèmes Distribués et DevOps** à l'ENSET Mohammedia
+(Université Hassan II de Casablanca), encadré par **Pr Mohamed YOUSSFI**.
 
-The project implements an event-driven distributed order-management system using
-Spring Cloud microservices, Axon Framework / Axon Server, CQRS, Event Sourcing,
-Apache Kafka (including Kafka Streams analytics), MySQL read models, a React
-frontend and Keycloak OAuth2/OIDC security.
+Le projet met en œuvre un système distribué de gestion de commandes piloté par les
+événements, à base de microservices Spring Cloud, Axon Framework / Axon Server, CQRS,
+Event Sourcing, Apache Kafka (avec l'analytique Kafka Streams), des modèles de lecture
+MySQL, un frontend React et une sécurité Keycloak OAuth2/OIDC.
 
-> This README is the only documentation file versioned in the repository. The
-> complete academic material (analysis, architecture notes, UML sources, report,
-> screenshots) is generated locally under the Git-ignored `submission/` folder.
+> Ce README est le seul document versionné dans le dépôt. Le dossier `submission/`
+> (analyse, notes d'architecture, sources UML, rapport et captures d'écran) est ignoré
+> par Git et conservé localement.
 
-## Architecture overview
+## Vue d'ensemble de l'architecture
 
-The system is split into bounded contexts that own their data and communicate
-through commands, domain events and public APIs. Every business service has a
-command side (Axon aggregates, commands, event-sourced state) and a query side
-(MySQL projections exposed as REST APIs).
+Le système est découpé en contextes métier qui possèdent leurs données et communiquent
+par commandes, événements de domaine et API publiques. Chaque service métier possède une
+partie Commande (agrégats Axon, commandes, état event-sourced) et une partie Requête
+(projections MySQL exposées en REST).
 
 ```mermaid
 flowchart TB
-    Browser[React + TypeScript SPA] -->|OIDC / REST| Gateway[Spring Cloud Gateway]
+    Browser[SPA React + TypeScript] -->|OIDC / REST| Gateway[Spring Cloud Gateway]
     Gateway --> Customer[Customer-Service]
     Gateway --> Inventory[Inventory-Service]
     Gateway --> Order[Order-Service]
     Gateway --> Analytics[Analytics-Service]
 
-    Customer --> Axon[(Axon Server<br/>event store + command bus)]
+    Customer --> Axon[(Axon Server<br/>event store + bus de commandes)]
     Inventory --> Axon
     Order --> Axon
 
@@ -35,13 +35,13 @@ flowchart TB
     Inventory --> InventoryDb[(inventory_db)]
     Order --> OrderDb[(order_db)]
 
-    Order -->|order integration events| Kafka[(Kafka - KRaft)]
-    Kafka -->|Kafka Streams 5 s windows| Analytics
+    Order -->|événements d'intégration commande| Kafka[(Kafka - KRaft)]
+    Kafka -->|fenêtres Kafka Streams de 5 s| Analytics
     Analytics --> AnalyticsDb[(analytics_db)]
-    Kafka -->|window sink| AnalyticsDb
+    Kafka -->|sink des fenêtres| AnalyticsDb
 
-    Order -.->|ReserveStock / ReleaseStock<br/>commands| Inventory
-    Inventory -.->|StockReserved / StockReservationFailed<br/>events| Order
+    Order -.->|commandes ReserveStock / ReleaseStock| Inventory
+    Inventory -.->|événements StockReserved / StockReservationFailed| Order
 
     Eureka[Eureka Discovery] -.-> Gateway
     Config[Config Server] -.-> Customer
@@ -49,7 +49,7 @@ flowchart TB
     Config -.-> Order
     Config -.-> Analytics
     Config -.-> Gateway
-    Keycloak[Keycloak OIDC] -.->|JWT validation| Gateway
+    Keycloak[Keycloak OIDC] -.->|validation JWT| Gateway
     Keycloak -.-> Customer
     Keycloak -.-> Inventory
     Keycloak -.-> Order
@@ -58,42 +58,42 @@ flowchart TB
     FrontendApi[Gateway /api/**] --- Browser
 ```
 
-### Main decisions
+### Décisions principales
 
-| Concern | Decision |
+| Sujet | Décision |
 |---|---|
-| Event store | Axon Server, one event stream per aggregate; MySQL is never used as a fake event store. |
-| Command/query split | Separate packages and models; aggregates are never returned by REST. Query controllers read JPA projections only. |
-| Cross-service consistency | The order service validates customer/product references synchronously through public REST APIs, then an Axon saga reserves stock in the inventory service. Rejections trigger compensation and order abandonment. |
-| Kafka integration | A dedicated Axon tracking processor maps order domain events to versioned JSON integration events. Delivery is at-least-once; consumers are idempotent. |
-| Analytics | Kafka Streams tumbling windows of 5 seconds with event-time timestamps and a 2-second grace period. Only `order.created.v1` is counted, deduplicated by order id. |
-| Money | `BigDecimal`, scale 2, `HALF_UP`; currency convention **EUR**. |
-| Customer deletion | Logical deactivation (`CustomerDeactivatedEvent`) preserves order history and referential integrity. |
-| Discount | Percentage in `[0, 100]` applied to the line subtotal. |
+| Event store | Axon Server, un flux d'événements par agrégat ; MySQL n'est jamais utilisé comme faux event store. |
+| Séparation commande/requête | Packages et modèles séparés ; les agrégats ne sont jamais renvoyés par REST. Les contrôleurs de requête lisent uniquement les projections JPA. |
+| Cohérence inter-services | Le service commande valide le client et les produits via les API REST publiques, puis une saga Axon réserve le stock dans le service inventaire. Un refus déclenche la compensation et l'abandon de la commande. |
+| Intégration Kafka | Un processor de tracking Axon dédié transforme les événements de domaine en événements d'intégration JSON versionnés. La livraison est at-least-once ; les consommateurs sont idempotents. |
+| Analytique | Fenêtres tumbling Kafka Streams de 5 secondes, horodatage event-time et période de grâce de 2 secondes. Seul `order.created.v1` est compté, avec déduplication par identifiant de commande. |
+| Montants | `BigDecimal`, échelle 2, `HALF_UP` ; devise **EUR**. |
+| Suppression d'un client | Désactivation logique (`CustomerDeactivatedEvent`) afin de préserver l'historique des commandes et l'intégrité référentielle. |
+| Remise | Pourcentage dans `[0, 100]` appliqué au sous-total de la ligne. |
 
-### End-to-end order flow
+### Flux de commande de bout en bout
 
-1. The user authenticates against Keycloak and calls the gateway.
-2. `Order-Service` validates the customer and each product through the Customer
-   and Inventory query APIs (bearer token propagated; no direct database access).
-3. `CreateOrderCommand` creates an event-sourced order and `OrderCreatedEvent`
-   is persisted in Axon Server; the query projection and Kafka bridge consume it.
-4. `ActivateOrderCommand` records an activation request. The activation saga
-   sends one `ReserveStockCommand` per line. Inventory aggregates reserve stock
-   atomically and emit success/failure events.
-5. On full success the saga confirms activation; on any rejection it releases
-   the successful reservations and abandons the order (compensation).
-6. Activation, preparation, shipment and delivery are represented by distinct
-   domain events and valid state transitions only.
-7. The Kafka bridge publishes `order.created.v1` and lifecycle events; Kafka
-   Streams aggregates distinct created orders in 5-second tumbling windows;
-   `Analytics-Service` persists and serves the real window results.
+1. L'utilisateur s'authentifie auprès de Keycloak puis appelle la gateway.
+2. `Order-Service` valide le client et chaque produit via les API de requête Customer
+   et Inventory (jeton Bearer propagé ; aucun accès direct à une base étrangère).
+3. `CreateOrderCommand` crée une commande event-sourced et `OrderCreatedEvent` est
+   persisté dans Axon Server ; la projection de requête et le pont Kafka le consomment.
+4. `ActivateOrderCommand` enregistre une demande d'activation. La saga d'activation
+   envoie un `ReserveStockCommand` par ligne. Les agrégats Inventory réservent le stock
+   de façon atomique et émettent des événements de succès ou d'échec.
+5. En cas de succès complet, la saga confirme l'activation ; au moindre refus, elle
+   libère les réservations réussies puis abandonne la commande (compensation).
+6. L'activation, la préparation, l'expédition et la livraison correspondent à des
+   événements de domaine distincts et à des transitions d'état valides uniquement.
+7. Le pont Kafka publie `order.created.v1` et les événements du cycle de vie ; Kafka
+   Streams agrège les commandes créées distinctes dans des fenêtres tumbling de
+   5 secondes ; `Analytics-Service` persiste et expose les résultats réels.
 
-## Domain and class model
+## Modèle de domaine et de classes
 
-The diagram below is intentionally a compact overview. Commands, events and
-projections are detailed in the tables that follow; the full PlantUML class
-diagrams are kept with the local academic material.
+Le diagramme ci-dessous est volontairement une vue d'ensemble compacte. Les commandes,
+événements et projections sont détaillés dans les tableaux qui suivent ; les diagrammes
+de classes PlantUML complets sont conservés avec le matériel académique local.
 
 ```mermaid
 classDiagram
@@ -157,9 +157,9 @@ classDiagram
     class OrderWindowView
     class AnalyticsQueryController
 
-    CustomerAggregate --> CustomerProjection : events
+    CustomerAggregate --> CustomerProjection : événements
     CustomerProjection --> CustomerView : upserts
-    CustomerQueryController --> CustomerView : reads
+    CustomerQueryController --> CustomerView : lectures
 
     CategoryAggregate --> InventoryProjection
     ProductAggregate --> InventoryProjection
@@ -181,39 +181,88 @@ classDiagram
     AnalyticsQueryController --> OrderWindowView
 ```
 
-### Commands and domain events
+### Commandes et événements de domaine
 
-| Context | Commands | Domain events |
+| Contexte | Commandes | Événements de domaine |
 |---|---|---|
 | Customer | `CreateCustomerCommand`, `UpdateCustomerCommand`, `DeactivateCustomerCommand` | `CustomerCreatedEvent`, `CustomerUpdatedEvent`, `CustomerDeactivatedEvent` |
 | Inventory | `CreateCategoryCommand`, `UpdateCategoryCommand`, `CreateProductCommand`, `UpdateProductCommand`, `AdjustStockCommand`, `ChangeProductStatusCommand`, `ReserveStockCommand`, `ReleaseStockCommand` | `CategoryCreatedEvent`, `CategoryUpdatedEvent`, `ProductCreatedEvent`, `ProductUpdatedEvent`, `StockAdjustedEvent`, `ProductStatusChangedEvent`, `StockReservedEvent`, `StockReservationFailedEvent`, `StockReleasedEvent` |
 | Order | `CreateOrderCommand`, `ActivateOrderCommand`, `ConfirmOrderActivationCommand`, `AbandonOrderCommand`, `StartPreparationCommand`, `ShipOrderCommand`, `DeliverOrderCommand` | `OrderCreatedEvent`, `OrderActivationRequestedEvent`, `OrderActivatedEvent`, `OrderAbandonedEvent`, `OrderInPreparationEvent`, `OrderShippedEvent`, `OrderDeliveredEvent` |
 
-## Technology baseline
+## Infrastructure événementielle (Axon Server et Kafka)
 
-| Area | Choice |
+`infrastructure/compose.infra.yaml` déploie le socle événementiel indépendamment des
+services métier, ce qui permet de tester l'infrastructure avant même la création du
+premier agrégat. Les deux composants utilisent des images figées, des volumes nommés
+et des health checks conteneur.
+
+| Composant | Image | Accès hôte | Persistance | Health check |
+|---|---|---|---|---|
+| Axon Server | `axoniq/axonserver:2026.1.8` | Dashboard HTTP `8024`, gRPC `8124` | `order-management-axon-data`, `order-management-axon-events` | `/actuator/health` sur `8024` |
+| Kafka (KRaft) | `apache/kafka:3.9.2` | `127.0.0.1:29092` pour les outils hôtes | `order-management-kafka-data` | `kafka-topics.sh --list` |
+| Initialisation des topics | `apache/kafka:3.9.2` | aucun | aucun | se termine après création des topics |
+
+Kafka fonctionne en mode KRaft (un seul broker/contrôleur pour le développement local)
+et crée les topics d'intégration de façon idempotente :
+
+| Topic | Partitions | Rôle |
+|---|---|---|
+| `order.events.v1` | 3 | Événements d'intégration versionnés du cycle de vie des commandes, clé `orderId`. |
+| `analytics.order-windows.v1` | 1 | Fenêtres analytiques de cinq secondes terminées. |
+| `order.events.v1.dlq` | 1 | Topic dead-letter réservé aux événements d'intégration empoisonnés. |
+
+Démarrer et vérifier l'infrastructure :
+
+```bash
+docker compose -f infrastructure/compose.infra.yaml up -d --pull missing
+docker compose -f infrastructure/compose.infra.yaml ps
+curl -fsS http://localhost:8024/actuator/health
+docker exec order-kafka /opt/kafka/bin/kafka-topics.sh \
+  --bootstrap-server localhost:9092 --list
+```
+
+Sortie attendue pour les topics :
+
+```text
+analytics.order-windows.v1
+order.events.v1
+order.events.v1.dlq
+```
+
+Le contexte `default` d'Axon Server est le magasin d'événements de référence ; le
+dashboard est disponible sur <http://localhost:8024>. MySQL sert uniquement aux
+projections, à l'état des sagas et aux tokens de tracking, jamais à l'event sourcing.
+
+Remarques pour le développement local : Kafka utilise un facteur de réplication de 1
+et des listeners en clair. Un déploiement de production doit utiliser plusieurs brokers,
+un facteur de réplication de 3, TLS/SASL, le contrôle d'accès et TLS sur Axon Server,
+et ne jamais exposer publiquement le port gRPC.
+
+## Socle technologique
+
+| Domaine | Choix |
 |---|---|
-| Language | Java 21 |
+| Langage | Java 21 |
 | Backend | Spring Boot 3.4.13, Spring Cloud 2024.0.3 |
 | Event sourcing | Axon Framework 4.13.2 (LTS) + Axon Server 2026.1.8 |
-| Messaging | Apache Kafka 3.9.2 (KRaft) |
-| Databases | MySQL 8.4 |
+| Messagerie | Apache Kafka 3.9.2 (KRaft) |
+| Bases de données | MySQL 8.4 |
 | Frontend | React + TypeScript + Vite |
-| Security | Keycloak 26.8 with OAuth2 / OIDC |
+| Sécurité | Keycloak 26.8 avec OAuth2 / OIDC |
 | Packaging | Maven multi-module + Docker Compose |
 
-## Build prerequisites
+## Prérequis de build
 
-- JDK 21 (the build and runtime require Java 21)
+- JDK 21 (la compilation et l'exécution exigent Java 21)
 - Maven 3.9+
-- Node.js 22+ and npm 11+
-- Docker Desktop / Docker Engine with Compose v2
+- Node.js 22+ et npm 11+
+- Docker Desktop / Docker Engine avec Compose v2
 
-Verify the Java version used by Maven:
+Vérifier la version de Java utilisée par Maven :
 
 ```bash
 java -version
 mvn -version
 ```
 
-Maven must report a Java 21 runtime.
+Maven doit signaler un runtime Java 21.
