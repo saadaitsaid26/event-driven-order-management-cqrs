@@ -89,6 +89,106 @@ flowchart TB
    Streams aggregates distinct created orders in 5-second tumbling windows;
    `Analytics-Service` persists and serves the real window results.
 
+## Domain and class model
+
+The diagram below is intentionally a compact overview. Commands, events and
+projections are detailed in the tables that follow; the full PlantUML class
+diagrams are kept with the local academic material.
+
+```mermaid
+classDiagram
+    direction LR
+
+    class CustomerAggregate {
+        +create()
+        +update()
+        +deactivate()
+    }
+    class CustomerView
+    class CustomerProjection
+    class CustomerQueryController
+
+    class CategoryAggregate
+    class ProductAggregate {
+        +create()
+        +adjustStock()
+        +changeStatus()
+        +reserveStock()
+        +releaseStock()
+    }
+    class ProductStatus {
+        <<enumeration>>
+        AVAILABLE
+        OUT_OF_STOCK
+        IN_PRODUCTION
+        DISCONTINUED
+    }
+    class ProductView
+    class InventoryProjection
+    class InventoryQueryController
+
+    class OrderAggregate {
+        +create()
+        +requestActivation()
+        +activate()
+        +abandon()
+        +prepare()
+        +ship()
+        +deliver()
+    }
+    class OrderLine
+    class OrderStatus {
+        <<enumeration>>
+        CREATED
+        ACTIVATED
+        ABANDONED
+        IN_PREPARATION
+        SHIPPED
+        DELIVERED
+    }
+    class OrderActivationSaga
+    class OrderSummaryView
+    class OrderProjection
+    class OrderQueryController
+
+    class OrderKafkaPublisher
+    class OrderIntegrationEvent
+    class OrderAnalyticsTopology
+    class OrderWindowView
+    class AnalyticsQueryController
+
+    CustomerAggregate --> CustomerProjection : events
+    CustomerProjection --> CustomerView : upserts
+    CustomerQueryController --> CustomerView : reads
+
+    CategoryAggregate --> InventoryProjection
+    ProductAggregate --> InventoryProjection
+    InventoryProjection --> ProductView
+    InventoryQueryController --> ProductView
+    ProductAggregate --> ProductStatus
+
+    OrderAggregate *-- OrderLine
+    OrderAggregate --> OrderStatus
+    OrderAggregate --> OrderProjection
+    OrderProjection --> OrderSummaryView
+    OrderQueryController --> OrderSummaryView
+    OrderActivationSaga ..> ProductAggregate : ReserveStock / ReleaseStock
+    ProductAggregate ..> OrderActivationSaga : StockReserved / Failed
+    OrderAggregate --> OrderKafkaPublisher
+    OrderKafkaPublisher --> OrderIntegrationEvent
+    OrderIntegrationEvent --> OrderAnalyticsTopology : Kafka
+    OrderAnalyticsTopology --> OrderWindowView
+    AnalyticsQueryController --> OrderWindowView
+```
+
+### Commands and domain events
+
+| Context | Commands | Domain events |
+|---|---|---|
+| Customer | `CreateCustomerCommand`, `UpdateCustomerCommand`, `DeactivateCustomerCommand` | `CustomerCreatedEvent`, `CustomerUpdatedEvent`, `CustomerDeactivatedEvent` |
+| Inventory | `CreateCategoryCommand`, `UpdateCategoryCommand`, `CreateProductCommand`, `UpdateProductCommand`, `AdjustStockCommand`, `ChangeProductStatusCommand`, `ReserveStockCommand`, `ReleaseStockCommand` | `CategoryCreatedEvent`, `CategoryUpdatedEvent`, `ProductCreatedEvent`, `ProductUpdatedEvent`, `StockAdjustedEvent`, `ProductStatusChangedEvent`, `StockReservedEvent`, `StockReservationFailedEvent`, `StockReleasedEvent` |
+| Order | `CreateOrderCommand`, `ActivateOrderCommand`, `ConfirmOrderActivationCommand`, `AbandonOrderCommand`, `StartPreparationCommand`, `ShipOrderCommand`, `DeliverOrderCommand` | `OrderCreatedEvent`, `OrderActivationRequestedEvent`, `OrderActivatedEvent`, `OrderAbandonedEvent`, `OrderInPreparationEvent`, `OrderShippedEvent`, `OrderDeliveredEvent` |
+
 ## Technology baseline
 
 | Area | Choice |
