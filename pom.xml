@@ -30,6 +30,7 @@
     <modules>
         <module>shared/event-contracts</module>
         <module>services/customer-service</module>
+        <module>services/inventory-service</module>
     </modules>
 
     <dependencyManagement>
